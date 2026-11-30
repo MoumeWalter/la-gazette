@@ -1,39 +1,38 @@
-# CI/CD
+# CI/CD — la-gazette
 
-Le projet utilise GitHub Actions pour vérifier automatiquement le code à chaque push sur `main` ou sur une branche `feature/**`, ainsi qu’à chaque pull request vers `main`.
+## Pipeline GitHub Actions
 
-## Pipeline
+Deux jobs s'exécutent sur chaque push et pull request :
 
-La CI exécute les étapes suivantes :
+1. `tests` : installe les dépendances, lance `ruff` (lint) puis `pytest` (tests).
+2. `image` : construit l'image Docker en deux étapes (`python:3.12-slim`), puis la publie sur GHCR **uniquement depuis `main`**.
 
-1. Récupération du dépôt.
-2. Installation de Python 3.12.
-3. Installation des dépendances du projet et des dépendances de développement.
-4. Vérification du code avec Ruff.
-5. Exécution des tests unitaires avec pytest.
+## Tag de l'image
 
-## Fichier de configuration
+Format : `YYYYMMDDHHMMSS-sha`
+Exemple : `20261130093101-1888430`
 
-La configuration se trouve dans `.github/workflows/ci.yml`.
+Cela permet d'identifier chaque version par sa date et son commit, et de revenir en arrière si besoin.
 
-## Lancement local
-
-Pour lancer les tests localement :
+## Récupérer l'image
 
 ```bash
-bin/test
+docker pull ghcr.io/moumewalter/la-gazette:<tag>
+docker run --rm -v "$(pwd)/data:/app/data" ghcr.io/moumewalter/la-gazette:<tag>
 ```
 
-Pour lancer la collecte de Libération localement :
+## Protection de `main`
 
-```bash
-bin/dev
-```
+Un ruleset est actif :
+- PR obligatoire pour fusionner
+- Checks `tests` et `image` requis
+- Suppression et force push interdits
 
-## Docker
+Un push direct sur `main` est refusé avec l'erreur `GH013`.
 
-Le fichier `docker-compose.yml` définit :
+## Captures de preuve
 
-- une base PostgreSQL pour les données de la gazette ;
-- une base PostgreSQL pour Airflow ;
-- le service applicatif `app`, construit à partir de `infra/docker/Dockerfile`.
+- Package GHCR avec son tag
+- Refus `GH013` d'un push direct
+- PR #3 rouge puis verte
+- Ruleset actif dans Settings
