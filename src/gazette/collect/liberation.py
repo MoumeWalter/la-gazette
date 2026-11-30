@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import json
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from email.utils import parsedate_to_datetime
 from pathlib import Path
 from urllib.parse import urlparse, urlunparse
@@ -38,7 +38,7 @@ def parse_published_at(value: str | None) -> str | None:
     if parsed.tzinfo is None:
         return None
 
-    return parsed.astimezone(timezone.utc).isoformat()
+    return parsed.astimezone(UTC).isoformat()
 
 
 def parse_authors(value: str | None) -> list[str]:
@@ -84,7 +84,7 @@ def parse_feed(
     feed_url: str,
 ) -> list[dict]:
     feed = feedparser.parse(xml_content)
-    collected_at = datetime.now(timezone.utc).isoformat()
+    collected_at = datetime.now(UTC).isoformat()
 
     items = []
     for item in feed.entries:
