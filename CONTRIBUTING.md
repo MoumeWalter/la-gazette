@@ -43,3 +43,7 @@ Exemple :
 ```text
 feat: add Liberation RSS collector
 ```
+
+## Équipe
+
+- Darrel Ng : contribution via branche `feature/`, pull request vers `main` et validation par la CI.
