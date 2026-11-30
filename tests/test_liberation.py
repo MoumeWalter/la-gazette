@@ -16,7 +16,7 @@ def test_parse_feed_extracts_valid_items() -> None:
 
     item = items[0]
     assert item["source"] == "liberation"
-    assert item["title"] == "Article cassé"
+    assert item["title"] == "Article de test"
     assert item["url"] == "https://www.liberation.fr/article-test"
     assert item["published_at"] == "2026-11-13T11:04:52+00:00"
     assert item["authors"] == ["Auteur Test"]
