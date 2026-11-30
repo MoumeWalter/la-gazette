@@ -1,0 +1,51 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: gazette
+      POSTGRES_USER: gazette
+      POSTGRES_PASSWORD: gazette
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U gazette -d gazette"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  airflow-db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: airflow
+      POSTGRES_USER: airflow
+      POSTGRES_PASSWORD: airflow
+    volumes:
+      - airflow-db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U airflow -d airflow"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  app:
+    build:
+      context: .
+      dockerfile: infra/docker/Dockerfile
+    depends_on:
+      postgres:
+        condition: service_healthy
+      airflow-db:
+        condition: service_healthy
+    environment:
+      GAZETTE_POSTGRES_HOST: postgres
+      GAZETTE_POSTGRES_PORT: "5432"
+      GAZETTE_POSTGRES_DB: gazette
+      GAZETTE_POSTGRES_USER: gazette
+      GAZETTE_POSTGRES_PASSWORD: gazette
+    volumes:
+      - ./data:/app/data
+    command: ["python", "-m", "gazette.cli"]
+
+volumes:
+  postgres-data:
+  airflow-db-data:

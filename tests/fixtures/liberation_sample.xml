@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:dc="http://purl.org/dc/elements/1.1/">
+  <channel>
+    <title>Libération</title>
+    <link>https://www.liberation.fr</link>
+    <item>
+      <title>Article de test</title>
+      <link>https://www.liberation.fr/article-test</link>
+      <guid isPermaLink="true">https://www.liberation.fr/article-test</guid>
+      <dc:creator>Auteur Test</dc:creator>
+      <description>Extrait de test.</description>
+      <pubDate>Fri, 13 Nov 2026 11:04:52 +0000</pubDate>
+    </item>
+    <item>
+      <title>Article sans lien</title>
+    </item>
+  </channel>
+</rss>

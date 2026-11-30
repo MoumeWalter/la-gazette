@@ -1375,3 +1375,35 @@ Aucun mécanisme de publication n'est déclaré réalisé ni testé.
   https://nginx.org/en/docs/beginners_guide.html
 - Nginx — Documentation :
   https://nginx.org/en/docs/
+
+# Veille
+
+La gazette collecte quotidiennement les articles publiés par les sources presse sélectionnées.
+
+## Source actuelle
+
+La première source intégrée est le flux RSS de Libération :
+
+```text
+[https://www.liberation.fr/arc/outboundfeeds/rss/](https://www.liberation.fr/arc/outboundfeeds/rss/)
+```
+
+## Données brutes
+
+Les articles collectés sont stockés au format JSONL dans le dossier `data/raw/`.
+
+Chaque ligne du fichier représente un article et contient notamment :
+
+- `source` : nom de la source ;
+- `source_url` : URL du flux RSS ;
+- `collected_at` : date et heure de collecte ;
+- `guid` : identifiant unique de l’article ;
+- `url` : URL normalisée de l’article ;
+- `title` : titre de l’article ;
+- `summary` : résumé fourni par le flux ;
+- `published_at` : date de publication ;
+- `authors` : liste des auteurs.
+
+## Traitement
+
+Le flux est téléchargé avec `httpx`, puis analysé avec `feedparser`. Les articles incomplets, c’est-à-dire sans identifiant, URL ou titre, sont ignorés.
