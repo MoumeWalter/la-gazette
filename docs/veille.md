@@ -9,8 +9,8 @@ Ils ne signifient pas que les composants sont déjà installés ou testés.
 | Sujet | Choix retenu | Responsable |
 |---|---|---|
 | Collecte | Flux RSS des éditeurs | Walter |
-| Planification | Timer systemd | Darrel |
-| Stockage | JSONL pour le brut autorisé ; SQLite pour le propre | Walter |
+| Orchestration | Apache Airflow | Darrel |
+| Stockage | JSONL pour le brut autorisé ; PostgreSQL pour le propre | Walter |
 | Thèmes | TF-IDF et classification hiérarchique à distance cosinus | Yannick |
 | Supervision | Prometheus, Pushgateway, Grafana et journaux structurés | Yannick |
 | Infrastructure | Ansible, Docker et Docker Compose | Darrel |
@@ -154,17 +154,18 @@ et ne garantit pas la stabilité future du flux.
 - NewsAPI :
   https://newsapi.org/pricing
 
-## 2. Exécuter le pipeline chaque matin
+## 2. Orchestrer le pipeline chaque matin
 
 Responsable : Darrel.
 Relecture : Yannick.
-Statut : timer systemd validé par Darrel ;
-compatibilité du serveur à confirmer.
+Statut : Apache Airflow retenu ;
+version, exécuteur et configuration à préciser.
 
 ### Besoin
 
-Déclencher les traitements assez tôt pour publier l'édition à 7 h,
-suivre leur résultat et permettre une relance contrôlée.
+Orchestrer les étapes du pipeline, déclencher le traitement quotidien
+avant 7 h, gérer les dépendances, conserver l'historique des exécutions
+et permettre des reprises contrôlées.
 
 ### Option A — Cron sur Linux
 
@@ -173,12 +174,12 @@ Avantages :
 - Configuration simple à versionner.
 
 Limites :
-- Cron standard ne rattrape pas une échéance manquée pendant un arrêt.
-- Journaux, reprises, alertes et dépendances à organiser séparément.
+- Suivi des dépendances et des reprises limité.
+- Historique et interface de suivi à construire séparément.
+- Journaux, alertes et reprises à organiser manuellement.
 
 Décision :
-Non retenu au profit de la gestion par unités systemd
-et du rattrapage possible des échéances.
+Non retenu au profit d'un orchestrateur dédié.
 
 ### Option B — Timer systemd
 
@@ -186,31 +187,41 @@ Avantages :
 - Unité .timer associée à une unité .service.
 - Rattrapage possible avec Persistent=true.
 - Configuration versionnable.
+- Peu de composants supplémentaires.
 
 Limites :
-- Nécessite Linux avec systemd.
-- Ne fournit pas seul le suivi métier des étapes.
+- Adapté à un service unique, mais moins adapté à la gestion
+  des dépendances entre étapes.
+- Historique, reprises par étape et interface de suivi à construire.
 - Un rattrapage tardif ne rétablit pas le respect de 7 h.
-- Le rattrapage d'une échéance ne remplace pas une reprise après échec.
 
 Décision :
-Retenu pour la production, sous réserve des caractéristiques
-et des droits disponibles sur le serveur fourni.
+Non retenu : Airflow répond mieux au besoin d'orchestration,
+de traçabilité et de reprise par étape.
 
 ### Option C — Apache Airflow
 
+Principe :
+Décrire le pipeline sous forme de DAG, planifier son exécution
+et suivre les tâches, les tentatives, les échecs et les journaux.
+
 Avantages :
-- Dépendances entre tâches décrites par un graphe.
-- Interface de suivi, journaux et déclenchements manuels.
+- Dépendances entre tâches explicites.
+- Planification quotidienne.
+- Historique des exécutions et tentatives.
+- Reprises et gestion des échecs.
+- Interface de suivi et journaux centralisés.
+- Configuration versionnable.
 
 Limites :
-- Plusieurs composants à exploiter.
+- Composants supplémentaires à exploiter.
 - Base de métadonnées nécessaire.
-- Complexité supplémentaire pour notre première architecture.
+- Configuration, ressources et sécurité à maîtriser.
+- Complexité supérieure à un simple timer systemd.
 
 Décision :
-Non retenu au démarrage ; à réexaminer si l'orchestration dépasse
-une exécution séquentielle maîtrisée.
+Retenu pour l'orchestration du pipeline quotidien.
+La version, l'exécuteur et la configuration restent à préciser.
 
 ### Option D — GitHub Actions planifié
 
@@ -222,16 +233,19 @@ Limites :
 - Déclenchements pouvant être retardés ou abandonnés sous forte charge.
 - Quotas et conditions à vérifier.
 - Persistance et accès à la production à organiser.
+- Suivi des dépendances entre étapes moins adapté.
 
 Décision :
-Non retenu comme ordonnanceur de l'édition de 7 h.
+Non retenu comme orchestrateur de l'édition de 7 h.
 GitHub Actions est en revanche retenu pour la CI et la préparation
 des versions, comme décrit en section 8.
 
 ### Choix retenu et conditions
 
-Retenir systemd et prévoir :
-- un déclenchement avant 7 h avec une marge fondée sur les mesures ;
+Retenir Apache Airflow et prévoir :
+- un DAG quotidien déclenché avant 7 h ;
+- des tâches séparées pour la collecte, le nettoyage, le regroupement,
+  la génération, les contrôles et la publication ;
 - un fuseau de publication explicite ;
 - un identifiant et un statut par exécution ;
 - des reprises bornées et des délais maximaux ;
@@ -239,26 +253,29 @@ Retenir systemd et prévoir :
 - une relance sans doublons ;
 - une alerte si l'édition attendue est absente.
 
-Les tests locaux utiliseront WSL 2 avec systemd activé.
+La base de métadonnées d'Airflow et la base métier de La gazette
+seront séparées.
+
+Les tests locaux utiliseront WSL 2 avec Docker et Docker Compose.
 La production devra fonctionner sur une infrastructure disponible
 en continu.
 
 ### Sources
 
-- systemd.timer :
-  https://www.freedesktop.org/software/systemd/man/latest/systemd.timer.html
 - Apache Airflow :
-  https://airflow.apache.org/docs/apache-airflow/stable/core-concepts/overview.html
+  https://airflow.apache.org/docs/apache-airflow/stable/
+- Airflow — Concepts :
+  https://airflow.apache.org/docs/apache-airflow/stable/core-concepts/index.html
 - GitHub Actions, schedule :
   https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#schedule
-- systemd dans WSL :
+- Docker dans WSL :
   https://learn.microsoft.com/en-us/windows/wsl/systemd
 
 ## 3. Stocker les données brutes et propres
 
 Responsable : Walter.
 Relecture : Darrel.
-Statut : JSONL et SQLite validés.
+Statut : JSONL et PostgreSQL retenus.
 
 ### Besoin
 
@@ -284,39 +301,41 @@ Limites :
 Décision :
 Retenir pour les métadonnées brutes autorisées.
 
-### Option B — SQLite
+### Option B — PostgreSQL
+
+Avantages :
+- Base relationnelle persistante.
+- Requêtes SQL.
+- Contraintes d'unicité, clés étrangères et index.
+- Adapté à un service distinct dans Docker Compose.
+- Possibilité de séparer la base métier de la base Airflow.
+
+Limites :
+- Service supplémentaire à configurer, sauvegarder et mettre à jour.
+- Identifiants, réseau et permissions à gérer.
+- Migrations de schéma à organiser.
+
+Décision :
+Retenir pour les données propres, les thèmes et les éditions.
+La base sera déployée comme service distinct dans Docker Compose.
+
+### Option C — SQLite
 
 Avantages :
 - Pas de serveur de base à administrer.
 - Requêtes SQL.
 - Contraintes d'unicité.
-- Adaptation à une exécution locale avec peu d'écritures concurrentes.
+- Adapté à une exécution locale avec peu d'écritures concurrentes.
 
 Limites :
 - Un seul écrivain à la fois par base.
-- Accès direct depuis plusieurs machines à éviter.
-- Persistance et sauvegarde cohérente à organiser.
+- Accès direct depuis plusieurs services à éviter.
+- Moins adapté si l'exploitation doit être centralisée
+  ou si plusieurs services doivent accéder aux données.
 
 Décision :
-Retenir pour les données propres, les thèmes et les éditions,
-avec écritures coordonnées sur une machine unique.
-
-### Option C — PostgreSQL
-
-Avantages :
-- Architecture client-serveur.
-- Stockage relationnel et JSONB.
-- Possibilités d'indexation de JSONB.
-
-Limites :
-- Service supplémentaire à configurer et exploiter.
-- Accès, sauvegardes et mises à jour à organiser.
-- Complexité supérieure à la solution locale envisagée.
-
-Décision :
-Non retenu au démarrage.
-À réexaminer si des accès distribués ou davantage d'écritures
-concurrentes deviennent nécessaires.
+Non retenu : PostgreSQL est préféré pour l'architecture Airflow
+et l'exploitation centralisée.
 
 ### Option D — Parquet
 
@@ -336,14 +355,17 @@ Non retenu comme stockage opérationnel principal.
 ### Choix retenu et conditions
 
 JSONL conserve les valeurs avant nettoyage.
-SQLite permet les requêtes et les contraintes sur les données propres.
+PostgreSQL permet les requêtes, les contraintes et la persistance
+des données propres.
 
 Prévoir :
+- une base PostgreSQL métier distincte de la base Airflow ;
 - des écritures coordonnées ;
 - un stockage persistant hors du cycle de vie des conteneurs ;
 - des sauvegardes et tests de restauration ;
 - une politique de rétention ;
-- l'exclusion des données et bases du dépôt Git.
+- l'exclusion des données et bases du dépôt Git ;
+- des identifiants fournis hors du dépôt.
 
 Sous WSL 2, le code et les données d'exécution seront placés dans
 le système de fichiers Linux. Chaque membre utilisera ses données
@@ -355,10 +377,12 @@ Ces mesures restent à réaliser et à tester.
 
 - JSON Lines :
   https://jsonlines.org/
+- PostgreSQL :
+  https://www.postgresql.org/docs/
+- PostgreSQL — JSON :
+  https://www.postgresql.org/docs/current/datatype-json.html
 - SQLite :
   https://www.sqlite.org/whentouse.html
-- PostgreSQL JSON :
-  https://www.postgresql.org/docs/current/datatype-json.html
 - Parquet :
   https://parquet.apache.org/
 - Fichiers Windows et Linux :
@@ -501,26 +525,26 @@ Distinguer :
 - alertes : notifications appelant une intervention ;
 - journal de bord : suivi humain des incidents et correctifs.
 
-### Option A — Journaux systemd et script de contrôle
+### Option A — Journaux et interface Airflow seuls
 
 Avantages :
-- Réutilisation de systemd.
-- Consultation des erreurs du service.
-- Peu de composants supplémentaires.
+- Réutilisation d'Airflow.
+- Historique des exécutions, tentatives et échecs.
+- Consultation des journaux des tâches.
 
 Limites :
-- Historique de métriques et tableaux de bord à construire.
-- Contrôle lancé uniquement par le pipeline insuffisant pour détecter
-  son absence de démarrage.
-- Notifications à organiser.
+- Historique de métriques et tableaux de bord métier à construire.
+- Notifications et alertes métier à organiser.
+- Ne couvre pas directement l'indisponibilité de l'édition publiée.
 
 Décision :
-Conserver les journaux pour le diagnostic, pas comme unique supervision.
+Conserver Airflow pour le suivi des exécutions,
+pas comme unique supervision métier.
 
 ### Option B — Prometheus, Grafana et Pushgateway
 
 Principe :
-Le batch transmet ses métriques à Pushgateway.
+Les tâches transmettent leurs métriques à Pushgateway.
 Prometheus les collecte et Grafana les affiche et évalue les alertes.
 
 Avantages :
@@ -536,7 +560,8 @@ Limites :
 - Supervision locale indisponible si toute la machine tombe en panne.
 
 Décision :
-Solution retenue et validée par Yannick, avec journaux structurés.
+Solution retenue et validée par Yannick, avec journaux structurés
+et suivi Airflow.
 
 ### Option C — Prometheus, Grafana et textfile collector
 
@@ -576,11 +601,11 @@ Non retenue comme socle principal.
 
 ### Architecture retenue
 
+- Airflow pour l'orchestration, les exécutions et les journaux des tâches.
 - Prometheus pour les métriques.
 - Pushgateway pour les résultats du batch.
 - Grafana pour les tableaux de bord et les alertes.
 - Journaux applicatifs structurés pour le diagnostic.
-- journalctl pour les journaux du service systemd.
 
 Grafana Alerting constitue l'unique moteur d'alerte initial.
 
@@ -588,7 +613,7 @@ Grafana Alerting constitue l'unique moteur d'alerte initial.
 
 Exécution :
 - Dates de dernière tentative et dernière réussite.
-- Résultat et durée des étapes.
+- Résultat et durée des tâches.
 - Échecs par source.
 
 Données :
@@ -632,7 +657,7 @@ d'une panne complète de celle-ci. Ce risque reste documenté.
 
 ### Tests prévus
 
-- Source indisponible et étape en échec.
+- Source indisponible et tâche en échec.
 - Absence totale de lancement.
 - Ancienne réussite ne masquant pas une édition manquante.
 - Publication de test visible dans le tableau de bord.
@@ -649,8 +674,8 @@ Aucun composant n'est déclaré déployé ni testé.
   https://prometheus.io/docs/instrumenting/pushing/
 - Grafana Alerting avec Prometheus :
   https://grafana.com/docs/grafana/latest/datasources/prometheus/alerting/
-- journalctl :
-  https://www.freedesktop.org/software/systemd/man/journalctl.html
+- Apache Airflow :
+  https://airflow.apache.org/docs/apache-airflow/stable/
 
 ## 6. Décrire l'infrastructure en code
 
@@ -662,7 +687,7 @@ Compatibilité, ressources et droits du serveur fourni à confirmer.
 ### Besoin
 
 Versionner la préparation de l'environnement, le déploiement,
-les configurations, la persistance et la planification.
+les configurations, la persistance et l'orchestration.
 
 Permettre de reconstruire l'environnement sans dépendre
 d'une succession d'opérations manuelles non documentées.
@@ -697,7 +722,7 @@ décrire les services, réseaux et volumes avec Compose.
 Avantages :
 - Séparation entre configuration de l'hôte et services applicatifs.
 - Modules vérifiant l'état attendu.
-- Déploiement des unités systemd et configurations depuis le dépôt.
+- Déploiement des configurations depuis le dépôt.
 - Gestion possible de Compose via community.docker.
 - Réexécution structurée à vérifier.
 
@@ -755,10 +780,10 @@ Réexaminer uniquement si la plateforme fournie l'impose.
 - Ansible pour configurer l'hôte Linux.
 - Docker pour conteneuriser les composants.
 - Docker Compose pour les services, réseaux et volumes.
-- systemd pour le déclenchement quotidien.
+- Apache Airflow pour l'orchestration quotidienne.
 
 Ansible déploiera les fichiers Compose, les configurations
-de supervision et les unités systemd.
+de supervision et les configurations Airflow.
 
 Le serveur devra permettre ces opérations.
 Son système, ses ressources, ses accès et les privilèges disponibles
@@ -766,21 +791,23 @@ restent à confirmer.
 
 ### Organisation envisagée
 
-- Conteneur de traitement exécuté à la demande.
+- Airflow Scheduler, workers et interface dans des conteneurs.
+- PostgreSQL pour les données métier et pour les métadonnées Airflow.
+- Conteneurs de traitement exécutés par Airflow.
 - Services de supervision maintenus disponibles.
-- JSONL, SQLite et données de supervision en stockage persistant.
-- Écritures SQLite coordonnées.
+- JSONL, PostgreSQL, éditions et données de supervision persistants.
 - Chemins et paramètres adaptés à l'environnement.
 - Secrets et données collectées exclus du dépôt.
 
-SQLite reste un fichier persistant, pas un service de base distinct.
+La base de métadonnées d'Airflow et la base métier de La gazette
+seront séparées.
 
-Le déclenchement quotidien relève de systemd et non d'une politique
+Le déclenchement quotidien relève d'Airflow et non d'une politique
 de redémarrage permanent du conteneur de traitement.
 
 La collecte des journaux sera explicitée :
-journaux des services Compose et sortie du traitement consultable
-depuis le service systemd.
+journaux des services Compose, journaux des tâches Airflow
+et sortie des traitements.
 
 ### Développement sous WSL 2
 
@@ -796,10 +823,10 @@ vérifiés sur le serveur de production.
 
 ### Secrets et accès
 
-- Ne pas commiter mots de passe, clés privées ou jetons.
+- Ne pas committer mots de passe, clés privées ou jetons.
 - Versionner des exemples sans valeurs sensibles.
 - Définir les permissions des fichiers et répertoires.
-- Protéger Grafana, Prometheus et Pushgateway.
+- Protéger Airflow, Grafana, Prometheus et Pushgateway.
 - Définir la fourniture des secrets avant déploiement.
 
 ### Vérifications prévues
@@ -808,7 +835,7 @@ vérifiés sur le serveur de production.
 - Déploiement sur un environnement de test.
 - Réexécution et examen des changements.
 - Persistance après recréation des conteneurs.
-- Installation et activation du timer.
+- Planification et exécution du DAG.
 - Sauvegarde et restauration.
 - Mise à jour et retour à une version précédente.
 
@@ -823,6 +850,8 @@ n'est déclaré réalisé au TD 1.
   https://docs.ansible.com/ansible/latest/collections/community/docker/docker_compose_v2_module.html
 - Docker Compose :
   https://docs.docker.com/compose/
+- Apache Airflow :
+  https://airflow.apache.org/docs/apache-airflow/stable/
 - Terraform :
   https://developer.hashicorp.com/terraform/intro
 - Kubernetes :
@@ -850,10 +879,11 @@ un environnement reproductible sous WSL 2 et dans les conteneurs.
 
 Avantages :
 - Bibliothèque standard comprenant notamment json, csv, logging
-  et une interface SQLite via sqlite3.
+  et des clients PostgreSQL.
 - Écosystème adapté au traitement de textes et au machine learning.
 - Possibilité d'utiliser scikit-learn pour TF-IDF et la classification
   hiérarchique déjà retenus.
+- Intégration naturelle avec Apache Airflow.
 - Possibilité de réunir les étapes du pipeline dans un même projet.
 
 Limites :
@@ -902,7 +932,8 @@ Conserver des scripts courts pour les opérations système ciblées.
 ### Justification du choix
 
 Python est retenu pour son adéquation aux choix déjà validés :
-JSONL, SQLite et regroupement TF-IDF avec classification hiérarchique.
+JSONL, PostgreSQL, Airflow et regroupement TF-IDF avec classification
+hiérarchique.
 
 Un langage principal commun limite les interfaces entre les étapes.
 Le traitement sera développé et testé sous WSL 2, puis exécuté
@@ -917,6 +948,8 @@ générale de Python sur les autres langages.
 - Version de Python compatible avec les dépendances retenues.
 - Bibliothèque de lecture RSS.
 - Bibliothèque d'accès HTTP et gestion des délais.
+- Bibliothèque PostgreSQL et migrations.
+- Version d'Airflow et exécuteur retenu.
 - Outillage de test.
 - Déclaration et verrouillage des dépendances.
 - Commande d'exécution et organisation des modules.
@@ -929,8 +962,10 @@ de toutes les bibliothèques associées.
 
 - Bibliothèque standard Python :
   https://docs.python.org/3/library/index.html
-- Interface SQLite :
-  https://docs.python.org/3/library/sqlite3.html
+- Apache Airflow :
+  https://airflow.apache.org/docs/apache-airflow/stable/
+- PostgreSQL :
+  https://www.postgresql.org/docs/
 - scikit-learn — Regroupement de documents :
   https://scikit-learn.org/stable/auto_examples/text/plot_document_clustering.html
 - scikit-learn — Classification hiérarchique :
@@ -951,11 +986,11 @@ Contrôler les modifications avant leur déploiement, produire
 une version identifiable de l'application et permettre
 un déploiement reproductible avec retour arrière.
 
-La CI/CD est distincte de la planification quotidienne :
+La CI/CD est distincte de l'orchestration quotidienne :
 - la CI contrôle les modifications du projet ;
 - la livraison prépare une version déployable ;
 - le déploiement installe cette version ;
-- systemd déclenche l'exécution quotidienne du pipeline.
+- Airflow déclenche l'exécution quotidienne du pipeline.
 
 ### Option A — GitHub Actions
 
@@ -1052,8 +1087,8 @@ Ansible appliquera la configuration et la version choisie.
 Aucun déploiement automatique sur chaque push n'est retenu
 pour la première architecture.
 
-Systemd reste responsable du déclenchement quotidien du pipeline.
-GitHub Actions n'est pas utilisé comme ordonnanceur de l'édition de 7 h.
+Airflow reste responsable du déclenchement quotidien du pipeline.
+GitHub Actions n'est pas utilisé comme orchestrateur de l'édition de 7 h.
 
 Le registre d'images, les quotas, les accès au serveur et les modalités
 exactes du déclenchement de déploiement restent à préciser.
@@ -1063,9 +1098,10 @@ exactes du déclenchement de déploiement restent à préciser.
 - Tests unitaires du nettoyage, des dates et de la déduplication.
 - Tests des entrées invalides et champs absents.
 - Tests du regroupement sur un jeu de données maîtrisé.
-- Tests d'intégration avec une base SQLite temporaire.
+- Tests d'intégration avec une base PostgreSQL temporaire.
 - Validation du fichier sources.csv.
 - Validation de la configuration Docker Compose.
+- Validation du DAG Airflow.
 - Vérification syntaxique des playbooks Ansible.
 - Construction de l'image Docker.
 
@@ -1138,12 +1174,14 @@ testé à ce stade.
 ### Paramètres à préciser lors de la réalisation
 
 - Version de Python, bibliothèques et outillage de test.
+- Version d'Airflow, exécuteur et configuration des connexions.
+- Schéma PostgreSQL, contraintes d'unicité et migrations.
 - Organisation des modules et commande d'exécution.
 - Workflows de CI et règles de déclenchement.
 - Registre ou mécanisme de transfert des images.
 - Quotas et rétention des artefacts.
 - Accès au serveur et déclenchement du déploiement.
-- Heure de démarrage du traitement et délais maximaux.
+- Heure de démarrage du DAG et délais maximaux.
 - Seuil de regroupement et règles pour les publications isolées.
 - Seuils d'alerte et canal de notification.
 - Rétention des données, journaux et métriques.
@@ -1151,7 +1189,7 @@ testé à ce stade.
 
 ### Vérifications dépendant de l'infrastructure fournie
 
-- Distribution Linux et présence de systemd.
+- Distribution Linux et compatibilité Docker.
 - Possibilité d'installer ou d'utiliser Docker et Docker Compose.
 - Accès nécessaires au déploiement Ansible.
 - Ressources CPU, mémoire et stockage.
@@ -1278,8 +1316,8 @@ Il sera déployé comme service distinct dans Docker Compose,
 avec un accès en lecture seule au répertoire de publication.
 Sa configuration sera versionnée et déployée avec Ansible.
 
-Les fichiers JSONL, la base SQLite, les journaux internes et les secrets
-ne seront pas exposés par le serveur web.
+Les fichiers JSONL, la base PostgreSQL, les journaux internes
+et les secrets ne seront pas exposés par le serveur web.
 
 L'adresse de consultation, les modalités HTTPS et une éventuelle
 restriction d'accès dépendront de l'infrastructure fournie
@@ -1327,7 +1365,7 @@ des conditions applicables.
 - Échec sans remplacement de l'édition précédente.
 - Accès à l'édition attendue et aux archives.
 - Contrôle du cache et de la date de l'édition accessible.
-- Absence d'exposition des fichiers JSONL, de SQLite et des secrets.
+- Absence d'exposition des fichiers JSONL, de PostgreSQL et des secrets.
 
 Aucun mécanisme de publication n'est déclaré réalisé ni testé.
 

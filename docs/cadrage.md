@@ -52,11 +52,11 @@ avant exploitation ; l'accès technique à un flux ne vaut pas autorisation.
 
 | Composant | Choix validé et justification |
 |---|---|
-| Langage | Python : langage commun aux étapes, cohérent avec JSONL, SQLite et les traitements scikit-learn retenus. |
+| Langage | Python : langage commun aux étapes, cohérent avec JSONL, PostgreSQL et les traitements scikit-learn retenus. |
 | Collecte | Flux RSS des éditeurs : métadonnées structurées sans extraction des pages d'articles. Huit flux inspectés manuellement ; observations et restrictions dans sources.csv. |
-| Planification | Timer systemd associé à une unité service : configuration versionnée et exécution quotidienne sur un serveur Linux compatible. |
+| Orchestration | Apache Airflow : DAG quotidien, dépendances entre tâches, historique d'exécution, reprises et suivi centralisé. |
 | Stockage brut | JSONL : conservation des champs autorisés avant nettoyage, avec provenance, pour permettre le retraitement. Aucun XML intégral ni contenu hors périmètre n'est conservé. |
-| Stockage propre | SQLite : requêtes SQL et contraintes d'unicité ; exécution sur un hôte unique avec écritures coordonnées. |
+| Stockage propre | PostgreSQL : base relationnelle persistante pour les articles propres, thèmes et éditions ; service distinct dans Docker Compose. |
 | Thèmes | TF-IDF et classification hiérarchique à distance cosinus, avec liaison moyenne : nombre de groupes variable selon les publications. |
 | Supervision | Prometheus, Pushgateway et Grafana : métriques du batch, historique, tableaux de bord et alertes ; journaux structurés pour le diagnostic. |
 | Infrastructure | Ansible configure l'hôte et déploie les fichiers ; Docker et Docker Compose décrivent et exécutent les composants, réseaux et volumes. |
@@ -65,9 +65,9 @@ avant exploitation ; l'accès technique à un flux ne vaut pas autorisation.
 
 ### Exécution et persistance
 
-Le pipeline sera déclenché avant 7 h avec une marge fondée sur
-sa durée mesurée. Persistent=true sera envisagé pour rattraper
-une échéance manquée ; un rattrapage après 7 h restera un retard.
+Le pipeline sera organisé en DAG Apache Airflow et déclenché chaque matin
+avant 7 h. Airflow assurera la planification, les dépendances entre tâches,
+l'historique des exécutions, les reprises et le suivi des échecs.
 
 Le développement et les tests utiliseront WSL 2, avec code et données
 d'exécution dans le système de fichiers Linux. WSL n'est pas la cible
@@ -78,10 +78,14 @@ La cible est un serveur Linux existant, dont le système, les ressources,
 les accès et les privilèges restent à confirmer. Sa création n'est pas
 prise en charge par cette architecture.
 
-Les traitements s'exécuteront à la demande ; les services de supervision
-et Nginx devront rester disponibles. Les données JSONL, SQLite,
-les éditions et les données de supervision seront persistantes,
+Airflow, PostgreSQL et Nginx devront rester disponibles. Les données JSONL,
+PostgreSQL, les éditions et les données de supervision seront persistantes,
 hors du dépôt Git et du cycle de vie des conteneurs.
+
+PostgreSQL sera utilisé pour les données métier de La gazette.
+Airflow disposera également de sa propre base de métadonnées.
+Les deux usages seront séparés pour limiter les dépendances et faciliter
+la sauvegarde.
 
 ### Regroupement et supervision
 
@@ -96,7 +100,8 @@ et la fraîcheur des articles. Un ancien succès ne devra pas masquer
 une absence d'exécution.
 
 Grafana Alerting sera l'unique moteur d'alerte initial.
-Les journaux du service systemd seront consultables avec journalctl.
+L'interface Airflow et ses journaux permettront de suivre les exécutions,
+les tentatives et les échecs des tâches.
 
 ### Livraison et déploiement
 
@@ -119,7 +124,7 @@ la fraîcheur de moins de 24 h s'applique lors de leur publication initiale.
 
 Chaque version applicative sera reliée à un commit et à une référence
 d'image traçable. Aucun déploiement automatique sur chaque push
-n'est retenu. Systemd, et non GitHub Actions, déclenchera le batch quotidien.
+n'est retenu. Airflow, et non GitHub Actions, déclenchera le DAG quotidien.
 
 ### Points restant à préciser
 
@@ -131,6 +136,8 @@ Décisions de cadrage :
 
 Paramètres de réalisation :
 - Version de Python, bibliothèques et outillage de test.
+- Version d'Airflow, exécuteur et configuration des connexions.
+- Schéma PostgreSQL, contraintes d'unicité et migrations.
 - Workflows, registre ou transfert des images, quotas et accès au serveur.
 - Horaires, délais, règles de qualité, seuil de regroupement et alertes.
 - Rétentions, canal de notification, sauvegardes, restauration
@@ -142,8 +149,8 @@ Paramètres de réalisation :
 |---|---|
 | Langage | Node.js : nécessiterait de reconsidérer le regroupement ou d'ajouter un composant Python. Shell seul : traitements métier et tests dispersés entre commandes. |
 | Collecte | API d'éditeurs ou d'agrégateurs : couverture, accès, fraîcheur et usage à budget nul non confirmés. Extraction HTML : non retenue dans notre périmètre. |
-| Planification | Cron : moins adapté au rattrapage prévu. Airflow : complexité initiale non justifiée. GitHub Actions planifié : non retenu pour l'échéance de 7 h, mais retenu pour la CI. |
-| Stockage | JSONL seul : moins adapté aux requêtes et contraintes des données propres. PostgreSQL : service supplémentaire non nécessaire à l'architecture initiale. Parquet : aucun besoin initial d'export analytique le justifiant. |
+| Orchestration | Cron : suivi, reprises et historique limités. Timer systemd : adapté à un service unique, mais moins adapté à la gestion des dépendances entre étapes. GitHub Actions planifié : non retenu pour l'échéance de 7 h, mais retenu pour la CI. |
+| Stockage | JSONL seul : moins adapté aux requêtes et contraintes des données propres. SQLite : moins adapté si plusieurs services doivent accéder à la base et si l'exploitation doit être centralisée. Parquet : aucun besoin initial d'export analytique le justifiant. |
 | Thèmes | Mots-clés : entretien manuel et couverture limitée. K-means : nombre de groupes à choisir. Modèles sémantiques : gain, licence et ressources à évaluer avant adoption. |
 | Supervision | Journaux seuls : pas de supervision complète. Textfile collector : non privilégié pour le batch de service. Offre hébergée : fournisseur et conditions non validés. |
 | Infrastructure | Scripts seuls : gestion de l'état à développer. Terraform : aucune création de ressources confirmée. Kubernetes : aucun cluster ni besoin multi-nœud imposé. |
@@ -164,6 +171,8 @@ possibles pour l'évaluation. Des scripts système ciblés restent autorisés.
 | Édition absente, en retard ou partiellement publiée | Marge avant 7 h, validation avant publication, contrôle de la page accessible et alerte ; ancienne édition clairement datée. | Darrel / Yannick |
 | Perte de données ou environnement non reproductible | Persistance, configuration en code, sauvegardes et tests de restauration. | Darrel |
 | Serveur incompatible ou ressources insuffisantes | Confirmer système, accès, privilèges et ressources ; documenter les adaptations. | Darrel |
+| Airflow complexe à exploiter ou mal configuré | Limiter le DAG aux étapes nécessaires ; versionner la configuration ; tester les reprises et les échecs. | Darrel |
+| Base PostgreSQL indisponible ou données perdues | Volume persistant, sauvegardes, tests de restauration et séparation des bases Airflow et métier. | Darrel |
 | Thèmes peu pertinents ou résultats non reproductibles | Échantillon annoté, évaluation du seuil, traitement des cas limites et traçabilité. | Yannick |
 | Métriques anciennes donnant un faux succès | Vérifier les dates de réussite et de publication ; tester données absentes et périmées. | Yannick |
 | Pipeline et supervision arrêtés ensemble | Documenter le risque de l'hôte unique ; étudier un contrôle externe si possible. | Darrel / Yannick |
@@ -179,7 +188,7 @@ Ces mesures sont prévues, pas encore implémentées ni testées.
   sources, collecte, nettoyage, qualité, stockage et consolidation
   des livrables.
 - Darrel — Infrastructure et automatisation :
-  conteneurisation, CI/CD, planification, déploiement et infrastructure
+  conteneurisation, CI/CD, Airflow, déploiement et infrastructure
   en code.
 - Yannick — MLOps et observabilité :
   regroupement, évaluation, versionnement, métriques, journaux et alertes.
