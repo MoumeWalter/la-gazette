@@ -1,15 +1,26 @@
 # CI/CD — la-gazette
 
-Le projet utilise GitHub Actions pour vérifier automatiquement le code à chaque push sur `main` ou sur une branche `feature/**`, ainsi qu'à chaque pull request vers `main`.
+Le projet utilise GitHub Actions pour vérifier automatiquement le code à chaque push sur `main` ou sur une branche `feature/**`, ainsi qu’à chaque pull request vers `main`.
 
-## Pipeline GitHub Actions
+## Pipeline
 
-Deux jobs s'exécutent, dans cet ordre :
+Deux jobs s'exécutent, dans cet ordre : `tests`, puis `image`.
 
-1. `tests` : installe les dépendances, lance `ruff` (qualité du code) puis `pytest` (tests).
-2. `image` : démarre uniquement si `tests` est vert. Il construit l'image Docker en deux étapes sur `python:3.12-slim` (environ 203 Mo). L'image est publiée sur GHCR seulement depuis `main`.
+### Job `tests`
 
-Sur une branche ou une PR, l'image est construite mais pas publiée. Cela vérifie le Dockerfile sans polluer le registre.
+1. Récupération du dépôt.
+2. Installation de Python 3.12.
+3. Installation des dépendances du projet et des dépendances de développement.
+4. Vérification du code avec Ruff.
+5. Exécution des tests unitaires avec pytest.
+
+### Job `image`
+
+Il démarre uniquement si `tests` est vert. Il construit l'image Docker en deux étapes sur `python:3.12-slim` (environ 203 Mo). L'image est publiée sur GHCR seulement depuis `main`. Sur une branche ou une PR, elle est construite mais pas publiée, ce qui vérifie le Dockerfile sans polluer le registre.
+
+## Fichier de configuration
+
+La configuration se trouve dans `.github/workflows/ci.yml`.
 
 ## Tag de l'image
 
@@ -30,6 +41,28 @@ docker run --rm -v "$(pwd)/data:/app/data" ghcr.io/moumewalter/la-gazette:<tag>
 Sous Git Bash (Windows), préfixer la commande `docker run` par `MSYS_NO_PATHCONV=1`.
 
 Le conteneur tourne avec l'utilisateur non-root `gazette` et écrit dans `/app/data`. Le résultat se trouve dans `data/raw/liberation.jsonl`.
+
+## Lancement local
+
+Pour lancer les tests localement :
+
+```bash
+bin/test
+```
+
+Pour lancer la collecte de Libération localement :
+
+```bash
+bin/dev
+```
+
+## Docker Compose
+
+Le fichier `docker-compose.yml` définit :
+
+- une base PostgreSQL pour les données de la gazette ;
+- une base PostgreSQL pour Airflow ;
+- le service applicatif `app`, construit à partir de `infra/docker/Dockerfile`.
 
 ## Protection de `main`
 
