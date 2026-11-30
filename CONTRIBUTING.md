@@ -47,3 +47,30 @@ feat: add Liberation RSS collector
 ## Équipe
 
 - Darrel Ng : contribution via branche `feature/`, pull request vers `main` et validation par la CI.
+## Workflow de pull request
+
+1. Créer une branche depuis `main` : `git switch -c feature/mon-nom`
+2. Lancer `bin/test` et `python -m ruff check .` avant de pousser
+3. Pousser : `git push -u origin feature/mon-nom`
+4. Ouvrir une PR vers `main`
+5. Attendre que les checks `tests` et `image` soient verts
+6. Fusionner
+
+`main` est protégé : pas de push direct, PR et CI verte obligatoires.
+
+## Identité Git
+
+Utiliser son vrai nom et l'e-mail de son compte GitHub :
+
+```bash
+git config user.name "Prénom Nom"
+git config user.email "email@github"
+```
+
+## Astuce Git Bash (Windows)
+
+Pour monter un volume Docker sous Git Bash, préfixer la commande :
+
+```bash
+MSYS_NO_PATHCONV=1 docker run --rm -v "$(pwd)/data:/app/data" ghcr.io/moumewalter/la-gazette:<tag>
+```
