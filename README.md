@@ -1,17 +1,49 @@
-# La gazette — Projet M2Ops
+# La Gazette
 
-Projet M2 Data Engineering & IA — M2-DE2 — 2026-2027.
+La Gazette est un projet de veille presse quotidien. Il collecte des articles depuis des flux RSS, les stocke au format JSONL, puis les prépare pour une analyse ultérieure.
 
-## Objectif
-Produire chaque matin une edition des themes abordes par la presse
-regionale et nationale, avec les sources et les liens de lecture.
+## Fonctionnalités
 
-## Etat du projet
-TD 1 : cadrage et choix de l'architecture.
-Aucun pipeline fonctionnel pour le moment.
+- Collecte du flux RSS de Libération.
+- Stockage des articles bruts au format JSONL.
+- Tests unitaires avec pytest.
+- Vérification du code avec Ruff.
+- Intégration continue avec GitHub Actions.
+- Environnement Docker avec PostgreSQL et Airflow.
 
-## Documents
-- docs/cadrage.md : note de cadrage.
-- docs/architecture.md : schema d'architecture en Mermaid.
-- docs/veille.md : comparaison des options techniques.
-- sources.csv : sources de presse et conditions d'acces.
+## Installation
+
+```bash
+python -m venv .venv
+source .venv/Scripts/activate
+python -m pip install -e ".[dev]"
+```
+
+## Lancer la collecte
+
+```bash
+bin/dev
+```
+
+Les articles sont enregistrés dans :
+
+```text
+data/raw/liberation.jsonl
+```
+
+## Lancer les tests
+
+```bash
+bin/test
+```
+
+## Structure du projet
+
+```text
+src/gazette/collect/liberation.py  Collecteur RSS de Libération
+src/gazette/cli.py                 Interface en ligne de commande
+tests/                             Tests unitaires
+infra/docker/                      Dockerfile
+docs/                              Documentation
+bin/                               Scripts de développement et de test
+```

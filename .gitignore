@@ -1,14 +1,24 @@
-# Secrets et configuration locale
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.pytest_cache/
+.ruff_cache/
+
+# Données et secrets
+data/
+*.db
+*.sqlite
+*.sqlite3
 .env
 .env.*
 !.env.example
 
-# Environnements et caches Python
-.venv/
-venv/
-__pycache__/
-*.py[cod]
+# Docker
+docker-compose.override.yml
 
-# Fichiers locaux
+# Système
 .DS_Store
 Thumbs.db
