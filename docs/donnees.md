@@ -37,3 +37,9 @@ Les fichiers ne sont pas versionnés.
 - La table `sources` sera chargée à partir de `sources.csv` dans une PR suivante.
 - Conditions de réutilisation : voir `sources.csv`. Le Monde et Ouest-France
   restent inactifs tant qu'aucune autorisation n'est obtenue.
+- Le dossier `<source>` est le nom de la source en minuscules, sans accents,
+  les séparateurs étant remplacés par des tirets (`La Dépêche du Midi` devient
+  `la-depeche-du-midi`).
+- Une source passe à `actif = false` après 3 échecs consécutifs. Un 304 compte
+  comme un succès. La réactivation est manuelle :
+  `UPDATE sources SET actif = true, echecs_consecutifs = 0 WHERE nom = '...'`.
