@@ -1,0 +1,24 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+DB_USER="${GAZETTE_POSTGRES_USER:-gazette}"
+DB_NAME="${GAZETTE_POSTGRES_DB:-gazette}"
+
+psql_run() {
+  docker compose exec -T postgres psql -v ON_ERROR_STOP=1 -U "$DB_USER" -d "$DB_NAME" "$@"
+}
+
+psql_run -c "CREATE TABLE IF NOT EXISTS schema_migrations (version TEXT PRIMARY KEY, applied_at TIMESTAMPTZ NOT NULL DEFAULT now());"
+
+for f in migrations/*.sql; do
+  v=$(basename "$f" .sql)
+  deja=$(psql_run -tAc "SELECT 1 FROM schema_migrations WHERE version='$v'")
+  if [ -z "$deja" ]; then
+    echo "Application de $v"
+    psql_run < "$f"
+    psql_run -c "INSERT INTO schema_migrations (version) VALUES ('$v');"
+  else
+    echo "Deja appliquee : $v"
+  fi
+done

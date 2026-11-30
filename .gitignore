@@ -22,3 +22,6 @@ docker-compose.override.yml
 # Système
 .DS_Store
 Thumbs.db
+# Articles bruts collectes (hors depot)
+articles_bruts/*
+!articles_bruts/.gitkeep
