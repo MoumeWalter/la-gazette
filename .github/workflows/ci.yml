@@ -69,3 +69,24 @@ jobs:
           push: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
           tags: ${{ steps.meta.outputs.image }}:${{ steps.meta.outputs.tag }}
           labels: org.opencontainers.image.source=https://github.com/${{ github.repository }}
+
+  airflow:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Validate Docker Compose
+        run: docker compose config -q
+
+      - name: Build Airflow image
+        run: docker build -f infra/airflow/Dockerfile -t la-gazette-airflow:ci .
+
+      - name: Validate DAG
+        run: |
+          docker run --rm \
+            -e AIRFLOW__CORE__LOAD_EXAMPLES=false \
+            -v "$PWD/airflow/dags:/opt/airflow/dags:ro" \
+            --entrypoint python la-gazette-airflow:ci \
+            -c "from airflow.dag_processing.dagbag import DagBag; b = DagBag(); print(sorted(b.dags), b.import_errors); assert 'collecte_flux' in b.dags and not b.import_errors"
