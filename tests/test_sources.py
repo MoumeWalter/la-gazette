@@ -27,11 +27,11 @@ def test_sources_csv_du_depot_est_valide() -> None:
     assert all(source["url_flux"].startswith("https://") for source in sources)
 
 
-def test_sources_sans_autorisation_sont_inactives() -> None:
+def test_sources_pour_usage_personnel_sont_actives() -> None:
     actifs = {s["nom"]: s["actif"] for s in read_sources(SOURCES_CSV)}
 
-    assert actifs["Ouest-France"] is False
-    assert actifs["Le Monde"] is False
+    assert actifs["Ouest-France"] is True
+    assert actifs["Le Monde"] is True
     assert actifs["Libération"] is True
 
 

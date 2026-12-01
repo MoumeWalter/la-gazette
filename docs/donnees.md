@@ -36,7 +36,9 @@ Les fichiers ne sont pas versionnés.
 - Pas de texte intégral, d'images ni de commentaires.
 - La table `sources` sera chargée à partir de `sources.csv` dans une PR suivante.
 - Conditions de réutilisation : voir `sources.csv`. Le Monde et Ouest-France
-  restent inactifs tant qu'aucune autorisation n'est obtenue.
+  limitent leurs flux à un usage strictement personnel et non collectif : ils
+  sont collectés pour un usage personnel uniquement, sans redistribution des
+  données collectées.
 - Le dossier `<source>` est le nom de la source en minuscules, sans accents,
   les séparateurs étant remplacés par des tirets (`La Dépêche du Midi` devient
   `la-depeche-du-midi`).
