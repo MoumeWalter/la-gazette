@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+export PYTHONUTF8=1
+
+source "$(dirname "$0")/_env.sh"
+
+python -m gazette.qualite.controles "$@"
