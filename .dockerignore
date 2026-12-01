@@ -13,4 +13,8 @@ tests
 README.md
 CONTRIBUTING.md
 docker-compose.yml
-Dockerfile
+Dockerfile.venv
+data
+articles_bruts
+.git
+.env
