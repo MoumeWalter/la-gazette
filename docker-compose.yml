@@ -20,6 +20,7 @@ x-airflow-common: &airflow-common
     GAZETTE_POSTGRES_DB: gazette
     GAZETTE_POSTGRES_USER: gazette
     GAZETTE_POSTGRES_PASSWORD: gazette
+    GAZETTE_ALERTE_WEBHOOK: ${GAZETTE_ALERTE_WEBHOOK:-}
   volumes:
     - ./airflow/dags:/opt/airflow/dags
     - airflow-logs:/opt/airflow/logs
