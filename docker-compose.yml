@@ -33,6 +33,9 @@ x-airflow-common: &airflow-common
 services:
   postgres:
     image: postgres:16-alpine
+    ports:
+       - "127.0.0.1:${GAZETTE_POSTGRES_PORT:-5432}:5432"
+     
     environment:
       POSTGRES_DB: gazette
       POSTGRES_USER: gazette

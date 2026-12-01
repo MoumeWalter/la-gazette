@@ -47,3 +47,12 @@ infra/docker/                      Dockerfile
 docs/                              Documentation
 bin/                               Scripts de développement et de test
 ```
+## Base de données locale
+
+`bin/migrate` et `bin/load-sources` se connectent à PostgreSQL sur `localhost`.
+Si le port 5432 est déjà utilisé sur votre machine (PostgreSQL installé localement),
+choisissez-en un autre :
+
+    echo "GAZETTE_POSTGRES_PORT=5433" > .env
+    export GAZETTE_POSTGRES_PORT=5433
+    docker compose up -d postgres
